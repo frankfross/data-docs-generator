@@ -1,0 +1,92 @@
+name: retail_warehouse
+description: >
+  Small retail warehouse: customers place orders, each order has line items.
+  This file is the documentation source of truth — the Markdown docs are
+  generated from it, never edited by hand.
+
+tables:
+  - name: dim_customer
+    description: One row per registered customer, current attributes only.
+    owner: data-team
+    grain: one row per customer
+    tags: [dimension]
+    columns:
+      - name: customer_id
+        type: INTEGER
+        primary_key: true
+        description: Surrogate key assigned at signup.
+        example: "10482"
+      - name: email
+        type: TEXT
+        nullable: false
+        unique: true
+        description: Login email; also used for order receipts.
+        example: "ada@example.com"
+        tags: [pii]
+      - name: country_code
+        type: TEXT
+        description: ISO 3166-1 alpha-2 country of residence.
+        example: "US"
+      - name: signed_up_at
+        type: TIMESTAMP
+        nullable: false
+        description: When the account was created, UTC.
+
+  - name: fact_order
+    description: One row per completed checkout.
+    owner: data-team
+    grain: one row per order
+    tags: [fact]
+    columns:
+      - name: order_id
+        type: INTEGER
+        primary_key: true
+        description: Order identifier shown to the customer.
+        example: "900123"
+      - name: customer_id
+        type: INTEGER
+        nullable: false
+        description: Customer who placed the order.
+      - name: ordered_at
+        type: TIMESTAMP
+        nullable: false
+        description: Checkout completion time, UTC.
+      - name: total_usd
+        type: DECIMAL(10,2)
+        nullable: false
+        description: Amount charged, after discounts, before tax.
+        example: "59.98"
+    foreign_keys:
+      - column: customer_id
+        references: dim_customer.customer_id
+
+  - name: fact_order_item
+    description: Line items belonging to an order.
+    owner: data-team
+    grain: one row per order line
+    tags: [fact]
+    columns:
+      - name: order_item_id
+        type: INTEGER
+        primary_key: true
+        description: Surrogate key for the line item.
+      - name: order_id
+        type: INTEGER
+        nullable: false
+        description: Order this line belongs to.
+      - name: sku
+        type: TEXT
+        nullable: false
+        description: Stock-keeping unit of the purchased product.
+        example: "SKU-4410"
+      - name: quantity
+        type: INTEGER
+        nullable: false
+        description: Units purchased; always >= 1.
+      - name: unit_price_usd
+        type: DECIMAL(10,2)
+        nullable: false
+        description: Price per unit at purchase time, before discounts.
+    foreign_keys:
+      - column: order_id
+        references: fact_order.order_id
